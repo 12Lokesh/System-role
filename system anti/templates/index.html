@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VoIP Monitor – System Dashboard</title>
+  <meta name="description" content="Real-time VoIP system monitoring and troubleshooting dashboard for Asterisk and SIP-based systems." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <!-- Alert Banner -->
+  <div id="alertBanner" class="alert-banner hidden">
+    <span class="alert-icon">⚠</span>
+    <span id="alertText">System alert detected!</span>
+    <button onclick="document.getElementById('alertBanner').classList.add('hidden')" class="alert-close">✕</button>
+  </div>
+
+  <!-- Header -->
+  <header class="header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon">📡</div>
+        <div>
+          <h1 class="brand-title">VoIP Monitor</h1>
+          <p class="brand-subtitle">System Monitoring &amp; Troubleshooting</p>
+        </div>
+      </div>
+      <div class="header-right">
+        <div class="health-badge" id="healthBadge">
+          <span class="health-dot" id="healthDot"></span>
+          <span id="healthLabel">Checking...</span>
+        </div>
+        <div class="last-updated">
+          <span class="update-icon">🔄</span>
+          <span id="lastUpdated">--:--:--</span>
+        </div>
+        <button id="refreshBtn" class="btn btn-ghost" onclick="fetchAll()">↻ Refresh</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main">
+    <!-- Top Stats Row -->
+    <section class="stats-grid" id="statsGrid">
+      <div class="stat-card" id="card-cpu">
+        <div class="stat-icon">🖥</div>
+        <div class="stat-body">
+          <div class="stat-label">CPU Usage</div>
+          <div class="stat-value" id="cpuVal">—</div>
+          <div class="progress-bar"><div class="progress-fill" id="cpuBar"></div></div>
+        </div>
+        <div class="stat-badge" id="cpuBadge">—</div>
+      </div>
+      <div class="stat-card" id="card-mem">
+        <div class="stat-icon">💾</div>
+        <div class="stat-body">
+          <div class="stat-label">Memory</div>
+          <div class="stat-value" id="memVal">—</div>
+          <div class="progress-bar"><div class="progress-fill" id="memBar"></div></div>
+        </div>
+        <div class="stat-badge" id="memBadge">—</div>
+      </div>
+      <div class="stat-card" id="card-disk">
+        <div class="stat-icon">💿</div>
+        <div class="stat-body">
+          <div class="stat-label">Disk Usage</div>
+          <div class="stat-value" id="diskVal">—</div>
+          <div class="progress-bar"><div class="progress-fill" id="diskBar"></div></div>
+        </div>
+        <div class="stat-badge" id="diskBadge">—</div>
+      </div>
+      <div class="stat-card" id="card-uptime">
+        <div class="stat-icon">⏱</div>
+        <div class="stat-body">
+          <div class="stat-label">Uptime</div>
+          <div class="stat-value" id="uptimeVal">—</div>
+          <div class="stat-sub" id="hostnameVal">—</div>
+        </div>
+        <div class="stat-badge ok">LIVE</div>
+      </div>
+    </section>
+
+    <!-- Middle Row: Service + Network -->
+    <section class="mid-grid">
+
+      <!-- Service Panel -->
+      <div class="panel service-panel">
+        <div class="panel-header">
+          <div class="panel-title">
+            <span>📞</span> VoIP Service
+          </div>
+          <div class="service-name-tag">{{ service_name }}</div>
+        </div>
+        <div class="panel-body">
+          <div id="serviceStatusBox" class="service-status-box">
+            <div class="service-status-indicator" id="serviceIndicator"></div>
+            <div>
+              <div class="service-status-text" id="serviceStatusText">Checking...</div>
+              <div class="service-status-sub" id="serviceStatusSub"></div>
+            </div>
+          </div>
+          <div class="action-row">
+            <button id="restartBtn" class="btn btn-danger" onclick="restartService()">
+              <span class="btn-icon">🔄</span> Restart Service
+            </button>
+            <div class="restart-result" id="restartResult"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Network Panel -->
+      <div class="panel network-panel">
+        <div class="panel-header">
+          <div class="panel-title"><span>🌐</span> Network Status</div>
+        </div>
+        <div class="panel-body">
+          <div id="pingList" class="ping-list">
+            <div class="loading-row">Checking network...</div>
+          </div>
+          <div class="net-io-row">
+            <div class="net-io-item">
+              <span class="net-io-label">↑ Sent</span>
+              <span class="net-io-val" id="netSent">—</span>
+            </div>
+            <div class="net-io-item">
+              <span class="net-io-label">↓ Received</span>
+              <span class="net-io-val" id="netRecv">—</span>
+            </div>
+            <div class="net-io-item">
+              <span class="net-io-label">Connections</span>
+              <span class="net-io-val" id="netConns">—</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- Log Analyzer -->
+    <section class="panel log-panel">
+      <div class="panel-header">
+        <div class="panel-title"><span>📋</span> Log Analyzer</div>
+        <div class="log-controls">
+          <button class="log-filter-btn active" data-filter="all" onclick="filterLogs('all', this)">All</button>
+          <button class="log-filter-btn" data-filter="ERROR" onclick="filterLogs('ERROR', this)">Errors</button>
+          <button class="log-filter-btn" data-filter="WARNING" onclick="filterLogs('WARNING', this)">Warnings</button>
+          <button class="log-filter-btn" data-filter="INFO" onclick="filterLogs('INFO', this)">Info</button>
+          <button class="btn btn-ghost btn-sm" onclick="fetchLogs()">↻ Reload</button>
+        </div>
+      </div>
+
+      <div class="log-stats-row" id="logStats">
+        <div class="log-stat-chip error-chip" id="logErrorCount">— Errors</div>
+        <div class="log-stat-chip warn-chip" id="logWarnCount">— Warnings</div>
+        <div class="log-stat-chip info-chip" id="logInfoCount">— Info</div>
+        <div class="log-stat-chip source-chip" id="logSource">Source: —</div>
+      </div>
+
+      <div class="log-body" id="logBody">
+        <div class="loading-row">Loading logs...</div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="footer">
+    <span>VoIP System Monitor</span>
+    <span class="footer-sep">•</span>
+    <span>Auto-refreshes every 15s</span>
+    <span class="footer-sep">•</span>
+    <span id="osInfo">—</span>
+  </footer>
+
+  <script src="/static/script.js"></script>
+</body>
+</html>
